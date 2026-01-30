@@ -37,6 +37,8 @@ def segment_tail(image):
     thresh = 0.95 * bin_edges[pks[-1]]
 
     mask_tail = image_filtered > thresh
+    mask_tail = skimage.morphology.remove_small_objects(mask_tail, 500)
+    mask_tail = skimage.morphology.binary_opening(mask_tail, skimage.morphology.disk(4))
     
 
     # # Auto-segment the tail by first using thresholding to identify the tail region
@@ -67,7 +69,7 @@ def segment_tail(image):
     # Run SAM2 but only on the green channel
     image_input = np.zeros((image.shape[0], image.shape[1], 3), dtype=np.float32)
     curr_slice = image[:, :, 1].astype(np.float32)
-    curr_slice = skimage.filters.gaussian(curr_slice, 1)
+    curr_slice = skimage.filters.gaussian(curr_slice, 2)
     
     curr_slice = (curr_slice - np.min(curr_slice))/(np.max(curr_slice) - np.min(curr_slice))
     #curr_slice = skimage.exposure.adjust_sigmoid(curr_slice)
@@ -98,9 +100,16 @@ def segment_tail(image):
     sorted_ind = np.argsort(scores)[::-1]
     masks = masks[sorted_ind]
     # scores = scores[sorted_ind]
-
-    best_mask = masks[0, :, :] > 0
-    best_mask = skimage.morphology.remove_small_objects(best_mask, 500)
+    
+    masks = masks > 0
+    
+    if np.count_nonzero(masks[0, :, :]) > (0.85 * masks[0, :, :].size):
+        best_mask = masks[1, :, :]
+    else:
+        best_mask = masks[0, :, :] > 0
+    
+    best_mask = skimage.morphology.remove_small_objects(best_mask, 50000)
+    best_mask = skimage.morphology.remove_small_holes(best_mask, 500)
 
     return best_mask
 
